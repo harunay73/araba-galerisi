@@ -1,0 +1,34 @@
+[
+    {
+        "id": 1,
+        "marka": "Toyota",
+        "model": "Corolla",
+        "yil": 2020,
+        "fiyat": 950000,
+        "aciklama": "Bakımlı, temiz aile arabası."
+    },
+    {
+        "id": 2,
+        "marka": "Renault",
+        "model": "Clio",
+        "yil": 2022,
+        "fiyat": 780000,
+        "aciklama": "Ekonomik ve şehir içi kullanıma uygun."
+    },
+    {
+        "id": 3,
+        "marka": "Fiat",
+        "model": "Egea",
+        "yil": 2021,
+        "fiyat": 820000,
+        "aciklama": "Geniş bagajlı, düşük kilometreli."
+    },
+    {
+        "id": 4,
+        "marka": "volkswagen",
+        "model": "golf",
+        "yil": 201,
+        "fiyat": 999999,
+        "aciklama": "200k km de temiz kullanılmış"
+    }
+]
