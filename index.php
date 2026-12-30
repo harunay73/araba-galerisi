@@ -1,58 +1,29 @@
 <?php
-$baglanti = new mysqli("localhost", "root", "", "araba_galerisi");
-$baglanti->set_charset("utf8mb4");
+session_start();
+require_once "fonksiyonlar.php";
 
-if ($baglanti->connect_error) {
-    die("Veritabanına bağlanılamadı: " . $baglanti->connect_error);
-}
+$arabalar = json_oku("arabalar.json");
 
-$mesaj = "";
-
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $marka = $_POST["marka"];
-    $model = $_POST["model"];
-    $yil = (int) $_POST["yil"];
-    $fiyat = (float) $_POST["fiyat"];
-    $aciklama = $_POST["aciklama"];
-
-    $ekle = $baglanti->prepare(
-        "INSERT INTO arabalar (marka, model, yil, fiyat, aciklama) VALUES (?, ?, ?, ?, ?)"
-    );
-    $ekle->bind_param("ssids", $marka, $model, $yil, $fiyat, $aciklama);
-
-    if ($ekle->execute()) {
-        $mesaj = "Araba eklendi.";
-    } else {
-        $mesaj = "Araba eklenemedi.";
-    }
-}
-
-// Kabarcık sıralaması: arabaları fiyata göre sıralar
-function kabarcik_sirala($dizi, $azalan = false) {
-    $n = count($dizi);
-    for ($i = 0; $i < $n - 1; $i++) {
-        for ($j = 0; $j < $n - 1 - $i; $j++) {
-            $fark = (float) $dizi[$j]["fiyat"] <=> (float) $dizi[$j + 1]["fiyat"];
-            if ($azalan) $fark = -$fark;
-            if ($fark > 0) { // yanlış sıradaysa yer değiştir
-                $gecici = $dizi[$j];
-                $dizi[$j] = $dizi[$j + 1];
-                $dizi[$j + 1] = $gecici;
-            }
+// Satış (yalnız giriş yapan üye)
+if ($_SERVER["REQUEST_METHOD"] === "POST" && !empty($_SESSION["kullanici"])) {
+    foreach ($arabalar as $sira => $araba) {
+        if ($araba["id"] === (int) al("sat")) {
+            file_put_contents("satislar.txt", satis_satiri(date("Y-m-d"), $araba) . PHP_EOL, FILE_APPEND | LOCK_EX);
+            unset($arabalar[$sira]);
+            json_yaz("arabalar.json", array_values($arabalar));
+            break;
         }
     }
-    return $dizi;
+    header("Location: index.php");
+    exit;
 }
 
 // Arama
 $ara = isset($_GET["ara"]) && is_string($_GET["ara"]) ? trim($_GET["ara"]) : "";
-$kalip = "%" . addcslashes($ara, "%_\\") . "%";
-$sorgu = $baglanti->prepare(
-    "SELECT * FROM arabalar WHERE CONCAT(marka, ' ', model) LIKE ? OR aciklama LIKE ? ORDER BY id"
-);
-$sorgu->bind_param("ss", $kalip, $kalip);
-$sorgu->execute();
-$arabalar = $sorgu->get_result()->fetch_all(MYSQLI_ASSOC);
+if ($ara !== "") {
+    $arabalar = array_values(array_filter($arabalar, fn($a) =>
+        mb_stripos($a["marka"] . " " . $a["model"] . " " . $a["aciklama"], $ara) !== false));
+}
 
 // Sıralama
 $sirala = $_GET["sirala"] ?? "";
@@ -71,34 +42,30 @@ if ($sirala === "artan" || $sirala === "azalan") {
 } elseif ($sirala === "yil") {
     usort($arabalar, fn($a, $b) => $b["yil"] <=> $a["yil"]);
 }
+$satirlar = file_exists("satislar.txt") ? file("satislar.txt", FILE_IGNORE_NEW_LINES) : [];
 ?>
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <meta charset="UTF-8">
-    <title>Araba Galerisi</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Araba Galerisi | Vitrin</title>
+<style>
+    body { margin:0; background:#e8eef5; color:#12263a; font-family:"Segoe UI",Arial,sans-serif; }
+    main { max-width:560px; margin:40px auto; background:#fff; padding:24px; border-top:6px solid #1456a0; }
+    label { display:block; margin:14px 0 4px; font-weight:600; }
+    input { width:100%; box-sizing:border-box; padding:10px; border:1px solid #9db0c5; font:inherit; }
+    button { width:100%; margin-top:18px; padding:12px; border:0; background:#1456a0; color:#fff; font:inherit; cursor:pointer; }
+    .hata { color:#a11b1b; }
+    .tamam { color:#146c2e; font-weight:600; }
+</style>
 </head>
 <body>
+<main>
     <h1>Araba Galerisi</h1>
-    <p><a href="kayit.php">Kayıt ol</a></p>
-
-    <h2>Yeni Araba Ekle</h2>
-    <form method="post">
-        <label>Marka: <input type="text" name="marka" required></label><br><br>
-        <label>Model: <input type="text" name="model" required></label><br><br>
-        <label>Yıl: <input type="number" name="yil" required></label><br><br>
-        <label>Fiyat: <input type="number" name="fiyat" step="0.01" required></label><br><br>
-        <label>Açıklama: <input type="text" name="aciklama" required></label><br><br>
-        <button type="submit">Araba Ekle</button>
-    </form>
-
-    <p><?= htmlspecialchars($mesaj) ?></p>
-    <hr>
-
-    <h2>Galerideki Arabalar</h2>
-
+    <?= menu($_SESSION["kullanici"] ?? "") ?>
     <form method="get" action="index.php">
-        <input type="search" name="ara" placeholder="Marka, model ara" value="<?= htmlspecialchars($ara) ?>">
+        <input type="search" name="ara" placeholder="Marka, model ara" value="<?= h($ara) ?>">
         <select name="sirala">
             <option value="">Sıralama seçin</option>
             <?php foreach (["artan" => "Fiyat: düşükten yükseğe", "azalan" => "Fiyat: yüksekten düşüğe", "yil" => "Yıl: yeniden eskiye"] as $deger => $yazi): ?>
@@ -108,21 +75,20 @@ if ($sirala === "artan" || $sirala === "azalan") {
         <button type="submit">Uygula</button>
     </form>
     <p><?= $karsilastirma ?></p>
-    <?php if (!$arabalar): ?><p>Aramanıza uyan araba yok.</p><?php endif; ?>
+    <?php if (!$arabalar): ?><p>Gösterilecek araba yok.</p><?php endif; ?>
 
     <?php foreach ($arabalar as $araba): ?>
-        <div>
-            <h3><?= htmlspecialchars($araba["marka"] . " " . $araba["model"]) ?></h3>
-            <p>Yıl: <?= htmlspecialchars($araba["yil"]) ?></p>
-            <p>Fiyat: <?= htmlspecialchars($araba["fiyat"]) ?> TL</p>
-            <p><?= htmlspecialchars($araba["aciklama"]) ?></p>
-            <p>
-                <a href="hasar.php?id=<?= (int) $araba["id"] ?>">
-                    Hasar bilgisi ekle/görüntüle
-                </a>
-            </p>
-        </div>
         <hr>
+        <h3><?= h($araba["marka"] . " " . $araba["model"]) ?></h3>
+        <p>Yıl: <?= (int) $araba["yil"] ?> | Fiyat: <?= number_format($araba["fiyat"], 0, ",", ".") ?> TL</p>
+        <p><?= h($araba["aciklama"]) ?></p>
+        <p><a href="hasar.php?id=<?= (int) $araba["id"] ?>">Hasar bilgisi</a></p>
+        <?php if (!empty($_SESSION["kullanici"])): ?>
+            <form method="post"><button name="sat" value="<?= (int) $araba["id"] ?>">Satıldı olarak kaydet</button></form>
+        <?php endif; ?>
     <?php endforeach; ?>
+    <hr>
+    <p><strong>Toplam satış: <?= number_format(toplam_satis($satirlar), 0, ",", ".") ?> TL</strong></p>
+</main>
 </body>
 </html>

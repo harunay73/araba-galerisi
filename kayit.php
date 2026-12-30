@@ -1,38 +1,6 @@
 <?php
-function sifre_puani($s) {
-    $puan = 0;
-    if (mb_strlen($s) >= 8) $puan++;                 // uzunluk
-    if (preg_match('/\p{Lu}/u', $s)) $puan++;        // büyük harf
-    if (preg_match('/\p{Ll}/u', $s)) $puan++;        // küçük harf
-    if (preg_match('/\d/', $s)) $puan++;             // rakam
-    if (preg_match('/[^\p{L}\p{N}]/u', $s)) $puan++; // özel karakter
-    return $puan;
-}
-
-function guc_yazisi($puan) {
-    if ($puan <= 2) return "Zayıf";
-    if ($puan <= 4) return "Orta";
-    return "Güçlü";
-}
-
-function kullanici_temizle($ad) {
-    $ad = strip_tags(trim($ad));
-    return (string) preg_replace('/[^\p{L}\p{N}_]/u', '', $ad); // harf, rakam, _
-}
-
-function eposta_maskele($eposta) {
-    list($ad, $alan) = explode("@", $eposta);
-    return substr($ad, 0, min(2, strlen($ad))) . "***@" . $alan;
-}
-
-function al($isim) {
-    return isset($_POST[$isim]) && is_string($_POST[$isim]) ? $_POST[$isim] : "";
-}
-
-function h($s) {
-    return htmlspecialchars($s, ENT_QUOTES, "UTF-8");
-}
-
+session_start();
+require_once "fonksiyonlar.php";
 $kullanici = $eposta = $mesaj = "";
 $hatalar = [];
 $puan = null;
@@ -43,19 +11,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $sifre = al("sifre");
     $puan = sifre_puani($sifre);
 
-    $baglanti = new mysqli("localhost", "root", "", "araba_galerisi");
-    $baglanti->set_charset("utf8mb4");
-    $baglanti->query("CREATE TABLE IF NOT EXISTS kullanicilar (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    kullanici VARCHAR(30) NOT NULL UNIQUE,
-    eposta VARCHAR(190) NOT NULL,
-    sifre VARCHAR(255) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_turkish_ci");
-
-    $sorgu = $baglanti->prepare("SELECT id FROM kullanicilar WHERE kullanici = ?");
-    $sorgu->bind_param("s", $kullanici);
-    $sorgu->execute();
-    if ($sorgu->get_result()->num_rows > 0) $hatalar[] = "Bu kullanıcı adı alınmış.";
+    $uyeler = json_oku("uyeler.json");
+    foreach ($uyeler as $uye) {
+        if (mb_strtolower($uye["kullanici"]) === mb_strtolower($kullanici)) $hatalar[] = "Bu kullanıcı adı alınmış.";
+    }
 
     if (mb_strlen($kullanici) > 30 || strlen($eposta) > 190) $hatalar[] = "Kullanıcı adı veya e-posta çok uzun.";
     if (mb_strlen($kullanici) < 3) $hatalar[] = "Kullanıcı adı en az 3 harf veya rakam olmalı.";
@@ -63,10 +22,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if ($puan < 5) $hatalar[] = "Şifre en az 8 karakter olmalı; büyük harf, küçük harf, rakam ve özel karakter içermeli.";
 
     if (!$hatalar) {
-        $ozet = password_hash($sifre, PASSWORD_DEFAULT);
-        $ekle = $baglanti->prepare("INSERT INTO kullanicilar (kullanici, eposta, sifre) VALUES (?, ?, ?)");
-        $ekle->bind_param("sss", $kullanici, $eposta, $ozet);
-        $ekle->execute();
+        $uyeler[] = ["kullanici" => $kullanici, "eposta" => $eposta, "sifre" => password_hash($sifre, PASSWORD_DEFAULT)];
+        json_yaz("uyeler.json", $uyeler);
         $mesaj = "Hoş geldin, $kullanici! Kayıt e-postan: " . eposta_maskele($eposta);
     }
 }
@@ -90,7 +47,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 <body>
 <main>
     <h1>Galeriye kayıt ol</h1>
-    <p><a href="index.php">Vitrine dön</a></p>
+    <?= menu($_SESSION["kullanici"] ?? "") ?>
 
     <?php if ($mesaj): ?><p class="tamam"><?= h($mesaj) ?></p><?php endif; ?>
     <?php foreach ($hatalar as $hata): ?><p class="hata"><?= h($hata) ?></p><?php endforeach; ?>

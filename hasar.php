@@ -1,80 +1,55 @@
 <?php
-$baglanti = new mysqli("localhost", "root", "", "araba_galerisi");
-$baglanti->set_charset("utf8mb4");
+session_start();
+require_once "fonksiyonlar.php";
 
-if ($baglanti->connect_error) {
-    die("Veritabanına bağlanılamadı.");
+$id = (int) ($_GET["id"] ?? 0);
+$araba = null;
+foreach (json_oku("arabalar.json") as $a) {
+    if ($a["id"] === $id) $araba = $a;
 }
-
-$araba_id = isset($_POST["araba_id"])
-    ? (int) $_POST["araba_id"]
-    : (int) ($_GET["id"] ?? 0);
-
-$mesaj = "";
-
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $tarih = $_POST["hasar_tarihi"];
-    $aciklama = $_POST["aciklama"];
-
-    $ekle = $baglanti->prepare(
-        "INSERT INTO hasarlar (araba_id, hasar_tarihi, aciklama) VALUES (?, ?, ?)"
-    );
-    $ekle->bind_param("iss", $araba_id, $tarih, $aciklama);
-
-    if ($ekle->execute()) {
-        $mesaj = "Hasar kaydı eklendi.";
-    } else {
-        $mesaj = "Hasar kaydı eklenemedi.";
-    }
-}
-
-$sorgu = $baglanti->prepare("SELECT * FROM arabalar WHERE id = ?");
-$sorgu->bind_param("i", $araba_id);
-$sorgu->execute();
-$araba = $sorgu->get_result()->fetch_assoc();
-
 if (!$araba) {
-    die("Araba bulunamadı. Araba listesinden tekrar deneyin.");
+    header("Location: index.php");
+    exit;
 }
 
-$sorgu = $baglanti->prepare(
-    "SELECT * FROM hasarlar WHERE araba_id = ? ORDER BY hasar_tarihi DESC"
-);
-$sorgu->bind_param("i", $araba_id);
-$sorgu->execute();
-$hasarlar = $sorgu->get_result();
+$hasarlar = json_oku("hasarlar.json");
+if ($_SERVER["REQUEST_METHOD"] === "POST" && !empty($_SESSION["kullanici"]) && trim(al("aciklama")) !== "" && al("tarih") !== "") {
+    $hasarlar[] = ["araba_id" => $id, "tarih" => al("tarih"), "aciklama" => trim(al("aciklama"))];
+    json_yaz("hasarlar.json", $hasarlar);
+    header("Location: hasar.php?id=$id");
+    exit;
+}
 ?>
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-    <meta charset="UTF-8">
-    <title>Araba Hasar Kaydı</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Araba Galerisi | Hasar</title>
+<style>
+    body { margin:0; background:#e8eef5; color:#12263a; font-family:"Segoe UI",Arial,sans-serif; }
+    main { max-width:560px; margin:40px auto; background:#fff; padding:24px; border-top:6px solid #1456a0; }
+    label { display:block; margin:14px 0 4px; font-weight:600; }
+    input { width:100%; box-sizing:border-box; padding:10px; border:1px solid #9db0c5; font:inherit; }
+    button { width:100%; margin-top:18px; padding:12px; border:0; background:#1456a0; color:#fff; font:inherit; cursor:pointer; }
+    .hata { color:#a11b1b; }
+    .tamam { color:#146c2e; font-weight:600; }
+</style>
 </head>
 <body>
-    <h1><?= htmlspecialchars($araba["marka"] . " " . $araba["model"]) ?> — Hasar Kaydı</h1>
-
-    <h2>Hasar Ekle</h2>
-    <form method="post">
-        <input type="hidden" name="araba_id" value="<?= $araba_id ?>">
-        <label>Hasar tarihi:
-            <input type="date" name="hasar_tarihi" required>
-        </label><br><br>
-        <label>Açıklama:
-            <textarea name="aciklama" required></textarea>
-        </label><br><br>
-        <button type="submit">Hasar Kaydını Ekle</button>
-    </form>
-
-    <p><?= htmlspecialchars($mesaj) ?></p>
-
-    <h2>Bu Arabanın Hasar Kayıtları</h2>
-    <?php while ($hasar = $hasarlar->fetch_assoc()): ?>
-        <p>
-            <?= htmlspecialchars($hasar["hasar_tarihi"]) ?> —
-            <?= htmlspecialchars($hasar["aciklama"]) ?>
-        </p>
-    <?php endwhile; ?>
-
-    <p><a href="index.php">Araba listesine dön</a></p>
+<main>
+    <?= menu($_SESSION["kullanici"] ?? "") ?>
+    <h1><?= h($araba["marka"] . " " . $araba["model"]) ?>: hasar kayıtları</h1>
+    <?php foreach ($hasarlar as $kayit): if ($kayit["araba_id"] !== $id) continue; ?>
+        <p><?= h($kayit["tarih"]) ?>: <?= h($kayit["aciklama"]) ?></p>
+    <?php endforeach; ?>
+    <?php if (!empty($_SESSION["kullanici"])): ?>
+        <form method="post">
+            <label>Tarih</label><input name="tarih" type="date" required>
+            <label>Açıklama</label><input name="aciklama" required>
+            <button type="submit">Hasar ekle</button>
+        </form>
+    <?php endif; ?>
+</main>
 </body>
 </html>
