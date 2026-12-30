@@ -30,5 +30,13 @@
         "yil": 201,
         "fiyat": 999999,
         "aciklama": "200k km de temiz kullanılmış"
+    },
+    {
+        "id": 6,
+        "marka": "ford",
+        "model": "focus",
+        "yil": 2019,
+        "fiyat": 850000,
+        "aciklama": "bakımlı"
     }
 ]
