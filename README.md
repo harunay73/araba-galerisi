@@ -1,32 +1,31 @@
-# Araba Galerisi: Kayıt Formu (Hafta 10)
+# Araba Galerisi
 
-## Özellikler
-- Kullanıcı adı temizleme (yalnızca harf, rakam ve _)
-- E-posta ve güçlü şifre denetimi
-- Başarılı kayıtta maskeli e-postayla karşılama
-- `sifre_puani($s)`: 0-5 puan; 0-2 Zayıf, 3-4 Orta, 5 Güçlü
+Dosya tabanlı bir PHP araba galerisi. Veritabanı gerekmez.
 
 ## Çalıştırma
-1. Klasörü `C:\xampp\htdocs\Araba-Galerisi` içine koyun.
+1. Klasörü `C:\xampp\htdocs\araba-galerisi` içine koyun.
 2. XAMPP'ta Apache'yi başlatın.
-3. `http://localhost/Araba-Galerisi/kayit.php` adresini açın.
+3. `http://localhost/araba-galerisi/` adresini açın. Üye olup giriş yapın.
 
-## Denemeler
+## Kontrol listesi
+- [x] Kayıt: kullanıcı adı temizleme, e-posta ve güçlü şifre denetimi, "kullanıcı adı alınmış" denetimi
+- [x] Şifre gücü: `sifre_puani`
+- [x] Arama ve üç sıralama; `kabarcik_sirala` ile `usort` karşılaştırması
+- [x] Giriş, çıkış, korumalı `araba_ekle.php`, duruma göre menü
+- [x] Vitrin `arabalar.json` dosyasından okunur; üyeler `uyeler.json` içinde şifre özetiyle saklanır
+- [x] Satış kaydı `satislar.txt` (`tarih;marka;model;fiyat`) ve toplam satış tutarı
+- [x] `testler.php`
+- [x] Depoda gerçek şifre yok
 
-### 1. Boş form
+## Ekran görüntüleri
+### Kayıt denemeleri
 ![Boş form](deneme1.png)
-
-### 2. Hatalı e-posta ve zayıf şifre
 ![Hatalı e-posta](deneme2.png)
-
-### 3. Orta şifre
 ![Orta şifre](deneme3.png)
-
-### 4. Başarılı kayıt
 ![Başarılı kayıt](deneme4.png)
 
-## Hafta 11: Arama ve sıralama
-- Vitrinde marka, model ve açıklamada arama
-- Sıralama: fiyat artan, fiyat azalan, yıl (yeniden eskiye)
-- Fiyat sıralaması `kabarcik_sirala` ile yapılır ve `usort` sonucuyla karşılaştırılır
-- Kayıt formunda "kullanıcı adı alınmış" denetimi
+### Testler
+![Testler](testler.png)
+
+### İki yeni araba eklendikten sonra arabalar.json
+![arabalar.json](json.png)
