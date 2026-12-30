@@ -24,3 +24,9 @@
 
 ### 4. Başarılı kayıt
 ![Başarılı kayıt](deneme4.png)
+
+## Hafta 11: Arama ve sıralama
+- Vitrinde marka, model ve açıklamada arama
+- Sıralama: fiyat artan, fiyat azalan, yıl (yeniden eskiye)
+- Fiyat sıralaması `kabarcik_sirala` ile yapılır ve `usort` sonucuyla karşılaştırılır
+- Kayıt formunda "kullanıcı adı alınmış" denetimi
