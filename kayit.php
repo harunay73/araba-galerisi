@@ -43,11 +43,30 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $sifre = al("sifre");
     $puan = sifre_puani($sifre);
 
+    $baglanti = new mysqli("localhost", "root", "", "araba_galerisi");
+    $baglanti->set_charset("utf8mb4");
+    $baglanti->query("CREATE TABLE IF NOT EXISTS kullanicilar (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    kullanici VARCHAR(30) NOT NULL UNIQUE,
+    eposta VARCHAR(190) NOT NULL,
+    sifre VARCHAR(255) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_turkish_ci");
+
+    $sorgu = $baglanti->prepare("SELECT id FROM kullanicilar WHERE kullanici = ?");
+    $sorgu->bind_param("s", $kullanici);
+    $sorgu->execute();
+    if ($sorgu->get_result()->num_rows > 0) $hatalar[] = "Bu kullanıcı adı alınmış.";
+
+    if (mb_strlen($kullanici) > 30 || strlen($eposta) > 190) $hatalar[] = "Kullanıcı adı veya e-posta çok uzun.";
     if (mb_strlen($kullanici) < 3) $hatalar[] = "Kullanıcı adı en az 3 harf veya rakam olmalı.";
     if (!filter_var($eposta, FILTER_VALIDATE_EMAIL)) $hatalar[] = "Geçerli bir e-posta adresi yazın.";
     if ($puan < 5) $hatalar[] = "Şifre en az 8 karakter olmalı; büyük harf, küçük harf, rakam ve özel karakter içermeli.";
 
     if (!$hatalar) {
+        $ozet = password_hash($sifre, PASSWORD_DEFAULT);
+        $ekle = $baglanti->prepare("INSERT INTO kullanicilar (kullanici, eposta, sifre) VALUES (?, ?, ?)");
+        $ekle->bind_param("sss", $kullanici, $eposta, $ozet);
+        $ekle->execute();
         $mesaj = "Hoş geldin, $kullanici! Kayıt e-postan: " . eposta_maskele($eposta);
     }
 }
@@ -71,6 +90,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 <body>
 <main>
     <h1>Galeriye kayıt ol</h1>
+    <p><a href="index.php">Vitrine dön</a></p>
 
     <?php if ($mesaj): ?><p class="tamam"><?= h($mesaj) ?></p><?php endif; ?>
     <?php foreach ($hatalar as $hata): ?><p class="hata"><?= h($hata) ?></p><?php endforeach; ?>
