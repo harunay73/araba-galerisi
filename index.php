@@ -27,7 +27,50 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 }
 
-$arabalar = $baglanti->query("SELECT * FROM arabalar");
+// Kabarcık sıralaması: arabaları fiyata göre sıralar
+function kabarcik_sirala($dizi, $azalan = false) {
+    $n = count($dizi);
+    for ($i = 0; $i < $n - 1; $i++) {
+        for ($j = 0; $j < $n - 1 - $i; $j++) {
+            $fark = (float) $dizi[$j]["fiyat"] <=> (float) $dizi[$j + 1]["fiyat"];
+            if ($azalan) $fark = -$fark;
+            if ($fark > 0) { // yanlış sıradaysa yer değiştir
+                $gecici = $dizi[$j];
+                $dizi[$j] = $dizi[$j + 1];
+                $dizi[$j + 1] = $gecici;
+            }
+        }
+    }
+    return $dizi;
+}
+
+// Arama
+$ara = isset($_GET["ara"]) && is_string($_GET["ara"]) ? trim($_GET["ara"]) : "";
+$kalip = "%" . addcslashes($ara, "%_\\") . "%";
+$sorgu = $baglanti->prepare(
+    "SELECT * FROM arabalar WHERE CONCAT(marka, ' ', model) LIKE ? OR aciklama LIKE ? ORDER BY id"
+);
+$sorgu->bind_param("ss", $kalip, $kalip);
+$sorgu->execute();
+$arabalar = $sorgu->get_result()->fetch_all(MYSQLI_ASSOC);
+
+// Sıralama
+$sirala = $_GET["sirala"] ?? "";
+$karsilastirma = "";
+if ($sirala === "artan" || $sirala === "azalan") {
+    $azalan = $sirala === "azalan";
+    $kontrol = $arabalar;
+    usort($kontrol, function ($a, $b) use ($azalan) {
+        $fark = (float) $a["fiyat"] <=> (float) $b["fiyat"];
+        return $azalan ? -$fark : $fark;
+    });
+    $arabalar = kabarcik_sirala($arabalar, $azalan);
+    $karsilastirma = array_column($arabalar, "id") === array_column($kontrol, "id")
+        ? "kabarcik_sirala ve usort aynı sonucu verdi."
+        : "kabarcik_sirala ve usort farklı sonuç verdi.";
+} elseif ($sirala === "yil") {
+    usort($arabalar, fn($a, $b) => $b["yil"] <=> $a["yil"]);
+}
 ?>
 <!DOCTYPE html>
 <html lang="tr">
@@ -54,7 +97,20 @@ $arabalar = $baglanti->query("SELECT * FROM arabalar");
 
     <h2>Galerideki Arabalar</h2>
 
-    <?php while ($araba = $arabalar->fetch_assoc()): ?>
+    <form method="get" action="index.php">
+        <input type="search" name="ara" placeholder="Marka, model ara" value="<?= htmlspecialchars($ara) ?>">
+        <select name="sirala">
+            <option value="">Sıralama seçin</option>
+            <?php foreach (["artan" => "Fiyat: düşükten yükseğe", "azalan" => "Fiyat: yüksekten düşüğe", "yil" => "Yıl: yeniden eskiye"] as $deger => $yazi): ?>
+                <option value="<?= $deger ?>" <?= $sirala === $deger ? "selected" : "" ?>><?= $yazi ?></option>
+            <?php endforeach; ?>
+        </select>
+        <button type="submit">Uygula</button>
+    </form>
+    <p><?= $karsilastirma ?></p>
+    <?php if (!$arabalar): ?><p>Aramanıza uyan araba yok.</p><?php endif; ?>
+
+    <?php foreach ($arabalar as $araba): ?>
         <div>
             <h3><?= htmlspecialchars($araba["marka"] . " " . $araba["model"]) ?></h3>
             <p>Yıl: <?= htmlspecialchars($araba["yil"]) ?></p>
@@ -67,6 +123,6 @@ $arabalar = $baglanti->query("SELECT * FROM arabalar");
             </p>
         </div>
         <hr>
-    <?php endwhile; ?>
+    <?php endforeach; ?>
 </body>
 </html>
